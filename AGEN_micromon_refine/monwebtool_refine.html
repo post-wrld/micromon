@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Micromon Sprite Uploader v3</title>
+
+    <script src="https://bundle.run/buffer@6.0.3"></script>
+    <script src="https://unpkg.com/esptool-js@0.4.3/bundle.js"></script>
+    <script>
+        // 2. Map the polyfill to the global name 'esptool-js' expects
+        if (window.buffer && window.buffer.Buffer) {
+            window.Buffer = window.buffer.Buffer;
+            console.log("✅ Buffer polyfill loaded successfully");
+        } else {
+            console.error("❌ Buffer polyfill failed to load");
+        }
+    </script>
+
+    <script type="module">
+        import * as esptooljs from 'https://unpkg.com/esptool-js@0.4.3/bundle.js';
+        window.esptooljs = esptooljs;
+    </script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0f0f 0%, #1a1a2e 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(26, 26, 46, 0.95);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 24px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="none"/><circle cx="50" cy="50" r="40" fill="rgba(255,255,255,0.05)"/></svg>');
+            opacity: 0.1;
+        }
+
+        h1 {
+            font-size: 2em;
+            margin-bottom: 8px;
+            position: relative;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .subtitle {
+            opacity: 0.95;
+            font-size: 1em;
+            position: relative;
+        }
+
+        .main-content {
+            padding: 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .section {
+            background: #252540;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+        }
+
+        .section.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .section-title {
+            font-size: 1.3em;
+            margin-bottom: 16px;
+            color: #667eea;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .editor-grid {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        canvas {
+            border: 3px solid #667eea;
+            cursor: crosshair;
+            image-rendering: pixelated;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .drop-zone {
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            background: rgba(102, 126, 234, 0.1);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .drop-zone:hover {
+            background: rgba(102, 126, 234, 0.2);
+            border-color: #fff;
+            transform: translateY(-2px);
+        }
+
+        .drop-zone.dragover {
+            background: rgba(102, 126, 234, 0.3);
+            border-color: #fff;
+            border-style: solid;
+        }
+
+        .frame-selector {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin: 16px 0;
+        }
+
+        .frame-btn {
+            padding: 12px;
+            border: 2px solid #444;
+            background: #1a1a2e;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.85em;
+            color: #fff;
+        }
+
+        .frame-btn:hover {
+            background: #2a2a3e;
+            border-color: #667eea;
+        }
+
+        .frame-btn.active {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            width: 100%;
+            margin: 6px 0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%);
+            color: #000;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .status {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.9em;
+            border: 1px solid;
+        }
+
+        .status.success {
+            background: rgba(40, 167, 69, 0.2);
+            color: #aef2b1;
+            border-color: #28a745;
+        }
+
+        .status.error {
+            background: rgba(220, 53, 69, 0.2);
+            color: #f8a1a1;
+            border-color: #dc3545;
+        }
+
+        .status.info {
+            background: rgba(23, 162, 184, 0.2);
+            color: #a1d8f8;
+            border-color: #17a2b8;
+        }
+
+        .status.warning {
+            background: rgba(255, 193, 7, 0.2);
+            color: #fff3cd;
+            border-color: #ffc107;
+        }
+
+        .preview-frames {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .preview-frame {
+            aspect-ratio: 1;
+            border: 2px solid #444;
+            border-radius: 6px;
+            overflow: hidden;
+            background: #1a1a2e;
+            transition: all 0.2s ease;
+        }
+
+        .preview-frame:hover {
+            border-color: #667eea;
+            transform: scale(1.05);
+        }
+
+        .preview-frame canvas {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        .frame-label {
+            font-size: 0.7em;
+            text-align: center;
+            margin-top: 4px;
+            color: #999;
+        }
+
+        .tools {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        input[type="color"] {
+            width: 60px;
+            height: 60px;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .tool-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 24px;
+            background: #1a1a2e;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-top: 8px;
+            border: 1px solid #444;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75em;
+            font-weight: 600;
+        }
+
+        .upload-mode {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .mode-btn {
+            padding: 16px;
+            border: 2px solid #444;
+            background: #1a1a2e;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .mode-btn:hover {
+            border-color: #667eea;
+            background: #2a2a3e;
+        }
+
+        .mode-btn.active {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.2);
+        }
+
+        .mode-btn .icon {
+            font-size: 2em;
+            margin-bottom: 8px;
+        }
+
+        .mode-btn .title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .mode-btn .desc {
+            font-size: 0.75em;
+            color: #999;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .info-box {
+            background: rgba(23, 162, 184, 0.1);
+            border: 1px solid #17a2b8;
+            border-radius: 8px;
+            padding: 12px;
+            margin: 12px 0;
+            font-size: 0.85em;
+        }
+
+        .info-box strong {
+            color: #17a2b8;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>🎮 Micromon Sprite Uploader v3</h1>
+            <p class="subtitle">Edit sprites • Upload to ESP32S3 • Export & Share</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Sprite Editor -->
+            <div class="section full-width">
+                <h2 class="section-title">🎨 Sprite Editor</h2>
+
+                <div class="frame-selector">
+                    <div class="frame-btn active" data-frame="0">Frame 0<br><small>Idle 1</small></div>
+                    <div class="frame-btn" data-frame="1">Frame 1<br><small>Idle 2</small></div>
+                    <div class="frame-btn" data-frame="2">Frame 2<br><small>Eat 1</small></div>
+                    <div class="frame-btn" data-frame="3">Frame 3<br><small>Eat 2</small></div>
+                    <div class="frame-btn" data-frame="4">Frame 4<br><small>Happy 1</small></div>
+                    <div class="frame-btn" data-frame="5">Frame 5<br><small>Happy 2</small></div>
+                    <div class="frame-btn" data-frame="6">Frame 6<br><small>Sick</small></div>
+                    <div class="frame-btn" data-frame="7">Frame 7<br><small>Dead</small></div>
+                </div>
+
+                <div class="editor-grid">
+                    <div>
+                        <canvas id="spriteCanvas" width="320" height="320"></canvas>
+                        <div class="tool-row" style="margin-top: 12px;">
+                            <input type="color" id="colorPicker" value="#07e000">
+                            <div style="flex: 1;">
+                                <button class="btn-secondary" onclick="setEraser()">🧹 Eraser</button>
+                                <button class="btn-secondary" onclick="fillFrame()">🪣 Fill</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tools">
+                        <div class="drop-zone" id="dropZone">
+                            📂 Drag & Drop Images<br>
+                            <small>(PNG/BMP 32×32 - Auto-loads to frames)</small>
+                        </div>
+
+                        <div class="btn-grid">
+                            <button class="btn-secondary" onclick="clearCurrentFrame()">Clear Frame</button>
+                            <button class="btn-secondary" onclick="clearAllFrames()">Clear All</button>
+                            <button class="btn-secondary" onclick="copyFrame()">📋 Copy</button>
+                            <button class="btn-secondary" onclick="pasteFrame()">📌 Paste</button>
+                        </div>
+
+                        <div class="info-box">
+                            <strong>Quick Tips:</strong><br>
+                            • Click to draw pixels<br>
+                            • Drag images directly onto canvas<br>
+                            • Copy/paste frames for faster editing
+                        </div>
+                    </div>
+                </div>
+
+                <div class="preview-frames">
+                    <div>
+                        <div class="preview-frame"><canvas id="preview0" width="32" height="32"></canvas></div>
+                        <div class="frame-label">Idle 1</div>
+                    </div>
+                    <div>
+                        <div class="preview-frame"><canvas id="preview1" width="32" height="32"></canvas></div>
+                        <div class="frame-label">Idle 2</div>
+                    </div>
+                    <div>
+                        <div class="preview-frame"><canvas id="preview2" width="32" height="32"></canvas></div>
+                        <div class="frame-label">Eat 1</div>
+                    </div>
+                    <div>
+                        <div class="preview-frame"><canvas id="preview3" width="32" height="32"></canvas></div>
+                        <div class="frame-label">Eat 2</div>
+                    </div>
+                    <div>
+                        <div class="preview-frame"><canvas id="preview4" width="32" height="32"></canvas></div>
+                        <div class="frame-label">Happy 1</div>
+                    </div>
+                    <div>
+                        <div class="preview-frame"><canvas id="preview5" width="32" height="32"></canvas></div>
+                        <div class="frame-label">Happy 2</div>
+                    </div>
+                    <div>
+                        <div class="preview-frame"><canvas id="preview6" width="32" height="32"></canvas></div>
+                        <div class="frame-label">Sick</div>
+                    </div>
+                    <div>
+                        <div class="preview-frame"><canvas id="preview7" width="32" height="32"></canvas></div>
+                        <div class="frame-label">Dead</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload Section -->
+            <div class="section">
+                <h2 class="section-title">⚡ Upload to Device</h2>
+
+                <div class="upload-mode">
+                    <div class="mode-btn active" data-mode="serial">
+                        <div class="icon">🔌</div>
+                        <div class="title">Serial Upload</div>
+                        <div class="desc">Fast, instant update</div>
+                    </div>
+                    <div class="mode-btn" data-mode="flash">
+                        <div class="icon">⚙️</div>
+                        <div class="title">Direct Flash</div>
+                        <div class="desc">Persistent storage</div>
+                    </div>
+                </div>
+
+                <div class="controls" style="margin-bottom: 20px;">
+    <button id="btnConnect" class="btn" onclick="connectDevice()">
+        1. Connect (921600)
+    </button>
+
+    <button id="btnProgram" class="btn" onclick="programDevice()" disabled style="opacity: 0.5; cursor: not-allowed;">
+        2. Program Device
+    </button>
+</div>
+
+<div id="uploadStatus" class="status">Waiting for connection...</div>
+<div id="uploadProgress" class="progress-bar">
+    <div id="progressFill" class="progress-fill">0%</div>
+</div>
+
+                <div id="uploadStatus"></div>
+                <div id="uploadProgress" style="display: none;" class="progress-bar">
+                    <div class="progress-fill" id="progressFill">0%</div>
+                </div>
+            </div>
+
+            <!-- Export Section -->
+            <div class="section">
+                <h2 class="section-title">💾 Export & Import</h2>
+
+                <button class="btn-primary" onclick="exportBinary()">📦 Export .bin (16384 bytes)</button>
+                <button class="btn-primary" onclick="exportHeader()">📄 Export .h (C Header)</button>
+                <button class="btn-primary" onclick="exportJSON()">📋 Export .json (Backup)</button>
+
+                <div style="margin: 16px 0; text-align: center; color: #999;">───────</div>
+
+                <button class="btn-secondary" onclick="importFile()">📥 Import Sprites</button>
+                <input type="file" id="importInput" accept=".bin,.json,.h" onchange="handleImport(event)">
+
+                <div id="exportStatus"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===================================
+        // SPRITE EDITOR CORE
+        // ===================================
+        const canvas = document.getElementById('spriteCanvas');
+        const ctx = canvas.getContext('2d');
+        const gridSize = 32;
+        const pixelSize = canvas.width / gridSize;
+
+
+
+
+        let currentFrame = 0;
+        let currentColor = '#07e000';
+        let isDrawing = false;
+        let clipboard = null;
+        let uploadMode = 'serial';
+
+        const frames = Array(8).fill(null).map(() =>
+            Array(32).fill(null).map(() => Array(32).fill('#000000'))
+        );
+
+        // Initialize
+        drawGrid();
+        updateAllPreviews();
+
+        // ===================================
+        // CANVAS INTERACTION
+        // ===================================
+        canvas.addEventListener('mousedown', (e) => {
+            isDrawing = true;
+            draw(e);
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDrawing) draw(e);
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isDrawing = false;
+            updatePreview(currentFrame);
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            isDrawing = false;
+        });
+
+        document.getElementById('colorPicker').addEventListener('change', (e) => {
+            currentColor = e.target.value;
+        });
+
+        // Frame selector
+        document.querySelectorAll('.frame-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.frame-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFrame = parseInt(btn.dataset.frame);
+                drawCurrentFrame();
+            });
+        });
+
+        // Upload mode selector
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                uploadMode = btn.dataset.mode;
+
+                if (uploadMode === 'serial') {
+                    document.getElementById('serialMode').style.display = 'block';
+                    document.getElementById('flashMode').style.display = 'none';
+                } else {
+                    document.getElementById('serialMode').style.display = 'none';
+                    document.getElementById('flashMode').style.display = 'block';
+                }
+            });
+        });
+
+        function draw(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = Math.floor((e.clientX - rect.left) / pixelSize);
+            const y = Math.floor((e.clientY - rect.top) / pixelSize);
+
+            if (x >= 0 && x < gridSize && y >= 0 && y < gridSize) {
+                frames[currentFrame][y][x] = currentColor;
+                drawPixel(x, y, currentColor);
+            }
+        }
+
+        function drawPixel(x, y, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x * pixelSize + 1, y * pixelSize + 1, pixelSize - 2, pixelSize - 2);
+        }
+
+        function drawCurrentFrame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    drawPixel(x, y, frames[currentFrame][y][x]);
+                }
+            }
+            drawGrid();
+        }
+
+        function drawGrid() {
+            ctx.strokeStyle = '#444';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= gridSize; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * pixelSize, 0);
+                ctx.lineTo(i * pixelSize, canvas.height);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, i * pixelSize);
+                ctx.lineTo(canvas.width, i * pixelSize);
+                ctx.stroke();
+            }
+        }
+
+        function clearCurrentFrame() {
+            frames[currentFrame] = Array(32).fill(null).map(() => Array(32).fill('#000000'));
+            drawCurrentFrame();
+            updatePreview(currentFrame);
+        }
+
+        function clearAllFrames() {
+            if (confirm('Clear all 8 frames?')) {
+                for (let i = 0; i < 8; i++) {
+                    frames[i] = Array(32).fill(null).map(() => Array(32).fill('#000000'));
+                    updatePreview(i);
+                }
+                drawCurrentFrame();
+            }
+        }
+
+        function fillFrame() {
+            for (let y = 0; y < 32; y++) {
+                for (let x = 0; x < 32; x++) {
+                    frames[currentFrame][y][x] = currentColor;
+                }
+            }
+            drawCurrentFrame();
+            updatePreview(currentFrame);
+        }
+
+        function copyFrame() {
+            clipboard = JSON.parse(JSON.stringify(frames[currentFrame]));
+            showStatus('exportStatus', 'Frame copied!', 'success');
+        }
+
+        function pasteFrame() {
+            if (!clipboard) {
+                showStatus('exportStatus', 'No frame in clipboard!', 'error');
+                return;
+            }
+            frames[currentFrame] = JSON.parse(JSON.stringify(clipboard));
+            drawCurrentFrame();
+            updatePreview(currentFrame);
+            showStatus('exportStatus', 'Frame pasted!', 'success');
+        }
+
+        function setEraser() {
+            currentColor = '#000000';
+            document.getElementById('colorPicker').value = '#000000';
+        }
+
+        function updatePreview(frameIndex) {
+            const preview = document.getElementById(`preview${frameIndex}`);
+            const pCtx = preview.getContext('2d');
+            pCtx.clearRect(0, 0, 32, 32);
+
+            for (let y = 0; y < 32; y++) {
+                for (let x = 0; x < 32; x++) {
+                    pCtx.fillStyle = frames[frameIndex][y][x];
+                    pCtx.fillRect(x, y, 1, 1);
+                }
+            }
+        }
+
+        function updateAllPreviews() {
+            for (let i = 0; i < 8; i++) {
+                updatePreview(i);
+            }
+        }
+
+        // ===================================
+        // DRAG & DROP
+        // ===================================
+        const dropZone = document.getElementById('dropZone');
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+
+            const files = Array.from(e.dataTransfer.files).filter(f =>
+                f.type === 'image/png' || f.type === 'image/bmp'
+            );
+
+            if (files.length === 0) {
+                alert('Please drop PNG or BMP images only!');
+                return;
+            }
+
+            loadMultipleImages(files);
+        });
+
+        dropZone.addEventListener('click', () => {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.png,.bmp';
+            input.multiple = true;
+            input.onchange = (e) => {
+                const files = Array.from(e.target.files);
+                loadMultipleImages(files);
+            };
+            input.click();
+        });
+
+        function loadMultipleImages(files) {
+            let frameIndex = currentFrame;
+            let loadedCount = 0;
+
+            files.forEach((file, idx) => {
+                if (frameIndex >= 8) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        if (img.width !== 32 || img.height !== 32) {
+                            console.warn(`${file.name} is not 32×32, skipping`);
+                            return;
+                        }
+
+                        const tempCanvas = document.createElement('canvas');
+                        tempCanvas.width = 32;
+                        tempCanvas.height = 32;
+                        const tempCtx = tempCanvas.getContext('2d');
+                        tempCtx.drawImage(img, 0, 0);
+
+                        const imageData = tempCtx.getImageData(0, 0, 32, 32);
+                        const pixels = imageData.data;
+
+                        for (let y = 0; y < 32; y++) {
+                            for (let x = 0; x < 32; x++) {
+                                const i = (y * 32 + x) * 4;
+                                const r = pixels[i];
+                                const g = pixels[i + 1];
+                                const b = pixels[i + 2];
+                                const a = pixels[i + 3];
+
+                                if (a < 128) {
+                                    frames[frameIndex][y][x] = '#000000';
+                                } else {
+                                    const hex = '#' +
+                                        r.toString(16).padStart(2, '0') +
+                                        g.toString(16).padStart(2, '0') +
+                                        b.toString(16).padStart(2, '0');
+                                    frames[frameIndex][y][x] = hex;
+                                }
+                            }
+                        }
+
+                        updatePreview(frameIndex);
+                        if (frameIndex === currentFrame) drawCurrentFrame();
+
+                        console.log(`Loaded ${file.name} to frame ${frameIndex}`);
+                        loadedCount++;
+                        frameIndex++;
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+
+            setTimeout(() => {
+                showStatus('exportStatus', `Loaded ${loadedCount} images`, 'success');
+            }, 500);
+        }
+
+        // ===================================
+        // UPLOAD FUNCTIONS
+        // ===================================
+        function hexToRGB565(hex) {
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+
+            const r5 = (r >> 3) & 0x1F;
+            const g6 = (g >> 2) & 0x3F;
+            const b5 = (b >> 3) & 0x1F;
+
+            return (r5 << 11) | (g6 << 5) | b5;
+        }
+
+        function generateSpriteData() {
+            const data = new Uint8Array(16384);
+            let offset = 0;
+
+            for (let frame = 0; frame < 8; frame++) {
+                for (let y = 0; y < 32; y++) {
+                    for (let x = 0; x < 32; x++) {
+                        const color = frames[frame][y][x];
+                        const rgb565 = hexToRGB565(color);
+                        data[offset++] = (rgb565 >> 8) & 0xFF;
+                        data[offset++] = rgb565 & 0xFF;
+                    }
+                }
+            }
+
+            return data;
+        }
+
+        // Global variables to hold the connection state
+        let espLoader = null;
+        let transport = null;
+                /**
+                 * Step 1: Connect to the device and set baudrate to 921600
+                 */
+                 /**
+            * Step 1: Connect to the device (Robust Version)
+            */
+       async function connectDevice() {
+               const status = document.getElementById('uploadStatus');
+               const btnProgram = document.getElementById('btnProgram');
+
+               if (!window.esptooljs) {
+                   status.innerHTML = '⚠️ esptool-js not loaded. Please refresh.';
+                   return;
+               }
+
+               try {
+                   // Request Serial Port
+                   const port = await navigator.serial.requestPort();
+                   transport = new window.esptooljs.Transport(port);
+
+                   // Initialize Loader
+                   status.innerHTML = '🔌 Connecting...';
+
+                   // Ensure baudrates are numbers
+                   espLoader = new window.esptooljs.ESPLoader({
+                       transport: transport,
+                       baudrate: 921600,
+                       romBaudrate: 115200,
+                       terminal: {
+                         clean: function() { },
+  writeLine: function(data) { console.log(data); },
+  write: function(data) { console.log(data); }
+                       }
+                   });
+
+                   // --- Connection Logic Fix ---
+                   // We check which method is available on the loader instance
+                   let chipName = "Unknown Device";
+
+                   if (typeof espLoader.main_fn === 'function') {
+                       // Standard API
+                       chipName = await espLoader.main_fn();
+                   } else if (typeof espLoader.main === 'function') {
+                       // Alternative API Name
+                       chipName = await espLoader.main();
+                   } else if (typeof espLoader.detectChip === 'function') {
+                       // Lower-level fallback
+                       await espLoader.detectChip();
+
+                       // Try to fetch chip name manually after detection
+                       if (espLoader.chip && typeof espLoader.chip.getChipDescription === 'function') {
+                           chipName = await espLoader.chip.getChipDescription(espLoader);
+                       } else {
+                           chipName = "ESP32 (Detected)";
+                       }
+                   } else {
+                       throw new Error("Could not find a valid connect method (main_fn/main/detectChip) on ESPLoader.");
+                   }
+
+                   // Success
+                   status.innerHTML = `✅ <strong>Connected:</strong> ${chipName}<br>Ready to program.`;
+                   status.className = 'status success';
+
+                   btnProgram.disabled = false;
+                   btnProgram.style.opacity = '1';
+                   btnProgram.style.cursor = 'pointer';
+
+               } catch (err) {
+                   console.error("Connection Error:", err);
+                   console.log("Loader Object Dump:", espLoader); // Use this to debug if it fails again
+                   status.innerHTML = `❌ Connection Failed: ${err.message}`;
+                   status.className = 'status error';
+               }
+           }
+
+           /**
+             * Step 2: Download Firmware & Flash everything
+             */
+             async function programDevice() {
+                     const status = document.getElementById('uploadStatus');
+                     const progressFill = document.getElementById('progressFill');
+
+                     // URLs and Addresses
+                     const FIRMWARE_URL = 'https://raw.githubusercontent.com/post-wrld/micromon/main/micromon_2.ino.bootloader.bin';
+                     const ADDR_FIRMWARE = 0x00;
+                     const ADDR_SPRITES = 0x210000;
+
+                     // 1. Check Connection
+                     if (!espLoader) {
+                         status.innerHTML = '❌ Device not connected. Click "Connect" first.';
+                         return;
+                     }
+
+                     try {
+                         status.innerHTML = '📥 Downloading Firmware...';
+                         status.className = 'status warning';
+
+                         // 2. Download Firmware & Convert to Binary String
+                         // (Required because esptool-js needs a string to read bytes)
+                         const response = await fetch(FIRMWARE_URL);
+                         if (!response.ok) throw new Error(`Download failed: ${response.statusText}`);
+
+                         const fwBuffer = await response.arrayBuffer();
+                         const fwBytes = new Uint8Array(fwBuffer);
+                         let fwString = '';
+                         // Use a loop to prevent stack overflow on large files
+                         for (let i = 0; i < fwBytes.length; i++) {
+                             fwString += String.fromCharCode(fwBytes[i]);
+                         }
+
+                         // 3. Prepare Sprite Data as Binary String
+                         status.innerHTML = '🎨 Generating Sprite Data...';
+                         const sprites = generateSpriteData(); // This returns Uint8Array
+                         let spriteString = '';
+                         for (let i = 0; i < sprites.length; i++) {
+                             spriteString += String.fromCharCode(sprites[i]);
+                         }
+
+                         // 4. Create File Array with STRINGS (Not Uint8Array)
+                         const fileArray = [
+                             { data: fwString, address: ADDR_FIRMWARE },
+                             { data: spriteString, address: ADDR_SPRITES }
+                         ];
+
+                         // 5. Define Flash Options
+                         const flashOptions = {
+                             fileArray: fileArray,
+                             flashSize: 'keep',
+                             flashMode: 'keep',
+                             flashFreq: 'keep',
+                             eraseAll: false,
+                             compress: true,
+                             reportProgress: (fileIndex, written, total) => {
+                                 const pct = Math.round((written / total) * 100);
+                                 if (progressFill) {
+                                     progressFill.style.width = pct + '%';
+                                     progressFill.innerText = pct + '%';
+                                     progressFill.parentElement.style.display = 'block';
+                                 }
+                                 status.innerHTML = `🔥 Flashing... ${pct}%`;
+                             },
+                         };
+
+                         status.innerHTML = '🔥 Flashing Device... Do not unplug!';
+
+                         // 6. Call write_flash (snake_case) with the OPTIONS object
+                         // FIXED: Passed 'flashOptions' instead of 'fileArray'
+                         // FIXED: Used 'write_flash' instead of 'writeFlash'
+                         await espLoader.writeFlash(flashOptions);
+
+                         status.innerHTML = '✅ Flashing complete! Resetting...';
+                         status.className = 'status success';
+
+                         // 7. Reset Device
+                         if (transport) {
+                             await transport.setDTR(false);
+                             await transport.setRTS(true);
+                             await new Promise(r => setTimeout(r, 100));
+                             await transport.setRTS(false);
+                         }
+
+                     } catch (e) {
+                         console.error(e);
+                         status.innerHTML = '❌ Error: ' + e.message;
+                         status.className = 'status error';
+                     }
+                 }
+
+
+        // ===================================
+        // EXPORT FUNCTIONS
+        // ===================================
+        function exportBinary() {
+            const data = generateSpriteData();
+            const blob = new Blob([data], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'micromon_sprites.bin';
+            a.click();
+            URL.revokeObjectURL(url);
+
+            showStatus('exportStatus', '✅ Exported sprites.bin (4096 bytes)', 'success');
+        }
+
+        function exportHeader() {
+            const data = generateSpriteData();
+            let header = '// Micromon Sprite Data - Generated by Micromon Uploader v3\n';
+            header += '// 8 frames × 32×32 pixels × RGB565 = 16384 bytes\n\n';
+            header += 'const uint8_t SPRITE_DATA[16384] = {\n  ';
+
+            for (let i = 0; i < data.length; i++) {
+                header += '0x' + data[i].toString(16).padStart(2, '0');
+                if (i < data.length - 1) header += ', ';
+                if ((i + 1) % 16 === 0 && i < data.length - 1) header += '\n  ';
+            }
+
+            header += '\n};\n';
+
+            const blob = new Blob([header], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'micromon_sprites.h';
+            a.click();
+            URL.revokeObjectURL(url);
+
+            showStatus('exportStatus', '✅ Exported sprites.h (C header)', 'success');
+        }
+
+        function exportJSON() {
+            const exportData = {
+                version: 3,
+                timestamp: new Date().toISOString(),
+                frames: frames
+            };
+
+            const json = JSON.stringify(exportData, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'micromon_sprites.json';
+            a.click();
+            URL.revokeObjectURL(url);
+
+            showStatus('exportStatus', '✅ Exported sprites.json (backup)', 'success');
+        }
+
+        function importFile() {
+            document.getElementById('importInput').click();
+        }
+
+        function handleImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+
+            if (file.name.endsWith('.json')) {
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (data.frames && data.frames.length === 8) {
+                            for (let i = 0; i < 8; i++) {
+                                frames[i] = data.frames[i];
+                            }
+                            updateAllPreviews();
+                            drawCurrentFrame();
+                            showStatus('exportStatus', '✅ Imported from JSON', 'success');
+                        } else {
+                            showStatus('exportStatus', '❌ Invalid JSON format', 'error');
+                        }
+                    } catch (err) {
+                        showStatus('exportStatus', '❌ Error parsing JSON', 'error');
+                    }
+                };
+                reader.readAsText(file);
+            } else if (file.name.endsWith('.bin')) {
+                reader.onload = (e) => {
+                    const data = new Uint8Array(e.target.result);
+                    if (data.length !== 16384) {
+                        showStatus('exportStatus', '❌ Binary must be 16384 bytes', 'error');
+                        return;
+                    }
+
+                    let offset = 0;
+                    for (let frame = 0; frame < 8; frame++) {
+                        for (let y = 0; y < 32; y++) {
+                            for (let x = 0; x < 32; x++) {
+                                const hi = data[offset++];
+                                const lo = data[offset++];
+                                const rgb565 = (hi << 8) | lo;
+
+                                const r = ((rgb565 >> 11) & 0x1F) << 3;
+                                const g = ((rgb565 >> 5) & 0x3F) << 2;
+                                const b = (rgb565 & 0x1F) << 3;
+
+                                const hex = '#' +
+                                    r.toString(16).padStart(2, '0') +
+                                    g.toString(16).padStart(2, '0') +
+                                    b.toString(16).padStart(2, '0');
+
+                                frames[frame][y][x] = hex;
+                            }
+                        }
+                    }
+
+                    updateAllPreviews();
+                    drawCurrentFrame();
+                    showStatus('exportStatus', '✅ Imported from binary', 'success');
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        }
+
+        function showStatus(elementId, message, type) {
+            const status = document.getElementById(elementId);
+            status.innerHTML = message;
+            status.className = 'status ' + type;
+        }
+    </script>
+</body>
+
+</html>
